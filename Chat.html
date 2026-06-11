@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ChatApp</title>
+<style>
+  /* ── Reset & base ─────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-base:    #0d1117;
+    --bg-card:    #161b22;
+    --bg-input:   #1c2128;
+    --bg-hover:   #21262d;
+    --border:     #30363d;
+    --accent:     #7c6af7;
+    --accent-glow:#7c6af740;
+    --accent-dim: #5a4fcf;
+    --text-1:     #e6edf3;
+    --text-2:     #8b949e;
+    --text-3:     #484f58;
+    --green:      #3fb950;
+    --red:        #f85149;
+    --amber:      #d29922;
+    --radius:     10px;
+    --sidebar-w:  220px;
+    --font-mono:  'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --font-sans:  'Inter', 'Segoe UI', system-ui, sans-serif;
+    --transition: .18s cubic-bezier(.4,0,.2,1);
+  }
+
+  html, body { height: 100%; background: var(--bg-base); font-family: var(--font-sans); color: var(--text-1); overflow: hidden; }
+
+  /* ── Google Fonts ─────────────────────────────────────────────── */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  /* ════════════════════════════════════════════════════════════════
+     LOGIN SCREEN
+  ════════════════════════════════════════════════════════════════ */
+  #login-screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse 80% 60% at 50% 40%,
+                  #1a1060 0%, #0d1117 70%);
+    z-index: 100;
+    transition: opacity .4s, transform .4s;
+  }
+  #login-screen.hidden { opacity: 0; transform: scale(.97); pointer-events: none; }
+
+  .login-card {
+    width: 380px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 36px 36px;
+    box-shadow: 0 0 60px #7c6af720, 0 24px 48px #00000060;
+  }
+
+  .login-logo {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 28px;
+  }
+  .login-logo .orb {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    box-shadow: 0 0 20px var(--accent-glow);
+    flex-shrink: 0;
+  }
+  .login-logo span {
+    font-size: 1.3rem; font-weight: 600; letter-spacing: -.02em;
+    color: var(--text-1);
+  }
+  .login-logo small {
+    display: block; font-size: .68rem; color: var(--text-2);
+    font-weight: 400; letter-spacing: .04em; font-family: var(--font-mono);
+  }
+
+  .login-card h2 {
+    font-size: 1.05rem; font-weight: 600; margin-bottom: 6px;
+  }
+  .login-card .subtitle {
+    font-size: .8rem; color: var(--text-2); margin-bottom: 28px; line-height: 1.5;
+  }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block; font-size: .75rem; font-weight: 500;
+    color: var(--text-2); margin-bottom: 6px; letter-spacing: .03em;
+  }
+  .field input {
+    width: 100%; padding: 10px 12px;
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text-1);
+    font-family: var(--font-sans); font-size: .88rem;
+    outline: none; transition: border-color var(--transition), box-shadow var(--transition);
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .field-row { display: flex; gap: 10px; }
+  .field-row .field { flex: 1; }
+
+  .btn-primary {
+    width: 100%; padding: 11px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: var(--radius);
+    font-size: .9rem; font-weight: 600; cursor: pointer;
+    transition: background var(--transition), box-shadow var(--transition), transform .1s;
+    margin-top: 4px;
+  }
+  .btn-primary:hover { background: var(--accent-dim); box-shadow: 0 0 20px var(--accent-glow); }
+  .btn-primary:active { transform: scale(.98); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  #login-error {
+    margin-top: 12px; padding: 9px 12px;
+    background: #f8514915; border: 1px solid #f8514940;
+    border-radius: 8px; font-size: .8rem; color: var(--red);
+    display: none;
+  }
+
+  .login-hint {
+    margin-top: 20px; padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: .75rem; color: var(--text-3); line-height: 1.6;
+  }
+  .login-hint code {
+    font-family: var(--font-mono); color: var(--text-2);
+    background: var(--bg-input); padding: 1px 5px; border-radius: 4px;
+  }
+
+  /* ════════════════════════════════════════════════════════════════
+     APP SHELL
+  ════════════════════════════════════════════════════════════════ */
+  #app {
+    display: flex; height: 100vh;
+    opacity: 0; transition: opacity .4s;
+  }
+  #app.visible { opacity: 1; }
+
+  /* ── Sidebar ─────────────────────────────────────────────────── */
+  #sidebar {
+    width: var(--sidebar-w); flex-shrink: 0;
+    background: var(--bg-card);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+
+  .sidebar-header {
+    padding: 18px 16px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sidebar-header .orb {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    box-shadow: 0 0 12px var(--accent-glow);
+    flex-shrink: 0;
+  }
+  .sidebar-header .app-name {
+    font-size: .92rem; font-weight: 600; letter-spacing: -.01em;
+  }
+
+  .sidebar-section {
+    padding: 14px 16px 8px;
+    font-size: .67rem; font-weight: 600; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--text-3);
+  }
+
+  #user-list { flex: 1; overflow-y: auto; padding: 0 8px; }
+
+  .user-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 10px; border-radius: 8px;
+    font-size: .83rem; cursor: pointer; transition: background var(--transition);
+    color: var(--text-1);
+  }
+  .user-item:hover { background: var(--bg-hover); }
+  .user-item .avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-size: .7rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .user-item .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); margin-left: auto; flex-shrink: 0;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .sidebar-footer {
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+  }
+  #me-badge {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 8px;
+    background: var(--bg-input);
+    font-size: .82rem;
+  }
+  #me-badge .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    color: #fff; font-size: .72rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #me-badge .me-name { font-weight: 600; flex: 1; }
+  #me-badge .me-status { font-size: .68rem; color: var(--green); font-family: var(--font-mono); }
+  #logout-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-3); padding: 4px; border-radius: 6px;
+    font-size: .78rem; transition: color var(--transition);
+    display: flex; align-items: center;
+  }
+  #logout-btn:hover { color: var(--red); }
+
+  /* ── Chat area ───────────────────────────────────────────────── */
+  #chat-area {
+    flex: 1; display: flex; flex-direction: column; min-width: 0;
+  }
+
+  #chat-header {
+    padding: 0 20px;
+    height: 56px; min-height: 56px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    background: var(--bg-card);
+  }
+  #chat-header .chan-icon {
+    font-size: 1.1rem; color: var(--text-2);
+  }
+  #chat-header .chan-name {
+    font-weight: 600; font-size: .95rem;
+  }
+  #chat-header .chan-desc {
+    font-size: .78rem; color: var(--text-2); margin-left: 2px;
+  }
+  #conn-pill {
+    margin-left: auto; display: flex; align-items: center; gap: 5px;
+    font-size: .72rem; font-family: var(--font-mono);
+    padding: 3px 9px; border-radius: 20px;
+    background: var(--bg-input); border: 1px solid var(--border);
+    color: var(--text-2);
+  }
+  #conn-pill .pill-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--amber);
+    transition: background .3s;
+  }
+  #conn-pill.connected .pill-dot { background: var(--green); }
+  #conn-pill.error .pill-dot { background: var(--red); }
+
+  /* ── Messages ────────────────────────────────────────────────── */
+  #messages {
+    flex: 1; overflow-y: auto; padding: 20px 20px 8px;
+    display: flex; flex-direction: column; gap: 2px;
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: 5px; }
+  #messages::-webkit-scrollbar-track { background: transparent; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg-group { margin-bottom: 16px; }
+  .msg-group .msg-header {
+    display: flex; align-items: baseline; gap: 8px;
+    margin-bottom: 4px;
+  }
+  .msg-group .msg-author {
+    font-weight: 600; font-size: .88rem;
+  }
+  .msg-group .msg-ts {
+    font-size: .68rem; color: var(--text-3);
+    font-family: var(--font-mono);
+  }
+  .msg-group .msg-body {
+    font-size: .88rem; line-height: 1.6; color: var(--text-1);
+    padding-left: 0;
+  }
+  .msg-group.me .msg-author { color: var(--accent); }
+  .msg-group:not(.me) .msg-author { color: #79c0ff; }
+
+  /* System / join / leave messages */
+  .msg-system {
+    text-align: center; margin: 10px 0;
+    font-size: .75rem; color: var(--text-3);
+    font-family: var(--font-mono);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .msg-system::before, .msg-system::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .msg-join  { color: var(--green); }
+  .msg-leave { color: var(--amber); }
+
+  /* Private message */
+  .msg-pm {
+    background: #7c6af710; border-left: 2px solid var(--accent);
+    padding: 6px 12px; border-radius: 0 8px 8px 0;
+    font-size: .85rem; color: var(--accent); margin: 6px 0;
+    font-family: var(--font-mono); font-size: .78rem;
+  }
+
+  /* History separator */
+  .msg-history-sep {
+    text-align: center; margin: 8px 0 16px;
+    font-size: .7rem; color: var(--text-3);
+    font-family: var(--font-mono);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .msg-history-sep::before, .msg-history-sep::after {
+    content: ''; flex: 1; height: 1px; background: var(--border); opacity: .5;
+  }
+
+  /* Typing indicator */
+  #typing-area {
+    min-height: 20px; padding: 0 20px 4px;
+    font-size: .73rem; color: var(--text-3);
+    font-style: italic; font-family: var(--font-mono);
+  }
+
+  /* ── Input bar ───────────────────────────────────────────────── */
+  #input-bar {
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-base);
+  }
+  .input-wrap {
+    display: flex; gap: 8px; align-items: flex-end;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 8px 8px 14px;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  #msg-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text-1); font-family: var(--font-sans); font-size: .9rem;
+    resize: none; max-height: 120px; line-height: 1.5;
+    min-height: 22px;
+  }
+  #msg-input::placeholder { color: var(--text-3); }
+  #send-btn {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: var(--accent); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background var(--transition), transform .1s;
+  }
+  #send-btn:hover { background: var(--accent-dim); }
+  #send-btn:active { transform: scale(.92); }
+  #send-btn svg { width: 15px; height: 15px; fill: #fff; }
+  #send-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  .input-hint {
+    margin-top: 6px; font-size: .7rem; color: var(--text-3);
+    font-family: var(--font-mono);
+  }
+
+  /* ── Scroll-to-bottom fab ─────────────────────────────────────── */
+  #scroll-fab {
+    position: absolute; bottom: 86px; right: 24px;
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent); border: none; cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px #00000050;
+    transition: opacity .2s, transform .2s;
+  }
+  #scroll-fab svg { width: 14px; height: 14px; fill: #fff; }
+  #chat-area { position: relative; }
+
+  /* ── Animations ───────────────────────────────────────────────── */
+  @keyframes fadeIn  { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+  @keyframes pulse   { 0%,100% { opacity:.5; } 50% { opacity:1; } }
+  .fade-in { animation: fadeIn .25s ease forwards; }
+
+  /* ── Scrollbar global ─────────────────────────────────────────── */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══════════════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="orb"></div>
+      <div>
+        <span>ChatApp</span>
+        <small>SECURE MESSAGING</small>
+      </div>
+    </div>
+    <h2>Sign in to continue</h2>
+    <p class="subtitle">Connect to a ChatServer instance with your credentials.</p>
+
+    <div class="field-row">
+      <div class="field">
+        <label>HOST</label>
+        <input id="inp-host" type="text" value="localhost" placeholder="IP or hostname"/>
+      </div>
+      <div class="field" style="max-width:90px">
+        <label>PORT</label>
+        <input id="inp-port" type="text" value="8080" placeholder="8080"/>
+      </div>
+    </div>
+    <div class="field">
+      <label>USERNAME</label>
+      <input id="inp-user" type="text" placeholder="hari" autocomplete="username"/>
+    </div>
+    <div class="field">
+      <label>PASSWORD</label>
+      <input id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password"/>
+    </div>
+    <button class="btn-primary" id="login-btn" onclick="doLogin()">Connect</button>
+    <div id="login-error"></div>
+    <div class="login-hint">
+      Default accounts (edit <code>users.properties</code>):<br>
+      <code>hari / secret123</code> &nbsp;·&nbsp; <code>alice / pass456</code> &nbsp;·&nbsp; <code>bob / hello789</code>
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP ═══════════════════════════════════════════════════════════ -->
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="orb"></div>
+      <span class="app-name">ChatApp</span>
+    </div>
+    <div class="sidebar-section">Online — <span id="online-count">0</span></div>
+    <div id="user-list"></div>
+    <div class="sidebar-footer">
+      <div id="me-badge">
+        <div class="avatar" id="me-avatar">?</div>
+        <div>
+          <div class="me-name" id="me-name">—</div>
+          <div class="me-status">● online</div>
+        </div>
+        <button id="logout-btn" title="Disconnect" onclick="doLogout()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat-area">
+    <div id="chat-header">
+      <span class="chan-icon">#</span>
+      <span class="chan-name">general</span>
+      <span class="chan-desc">Public room · history replayed on join</span>
+      <div id="conn-pill">
+        <div class="pill-dot"></div>
+        <span id="conn-label">connecting</span>
+      </div>
+    </div>
+
+    <div id="messages"></div>
+    <div id="typing-area"></div>
+
+    <div id="input-bar">
+      <div class="input-wrap">
+        <textarea id="msg-input" rows="1" placeholder="Message #general  —  /msg <user> <text>  ·  /list  ·  /quit"></textarea>
+        <button id="send-btn" onclick="sendMsg()" title="Send (Enter)">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+      <div class="input-hint">Enter to send &nbsp;·&nbsp; Shift+Enter for newline</div>
+    </div>
+
+    <button id="scroll-fab" onclick="scrollToBottom()">
+      <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5H7z"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let ws        = null;
+let myName    = '';
+let histDone  = false;   // true once AUTH_OK is processed (history already shown)
+let typingTimer = null;
+let lastAuthor  = '';
+
+// ── Login ────────────────────────────────────────────────────────────────────
+function doLogin() {
+  const host = document.getElementById('inp-host').value.trim() || 'localhost';
+  const port = document.getElementById('inp-port').value.trim() || '8080';
+  const user = document.getElementById('inp-user').value.trim();
+  const pass = document.getElementById('inp-pass').value;
+
+  if (!user || !pass) { showError('Enter username and password.'); return; }
+
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true;
+  btn.textContent = 'Connecting…';
+  clearError();
+
+  const url = `ws://${host}:${port}`;
+  try { ws = new WebSocket(url); } catch(e) {
+    showError('Invalid address: ' + e.message); resetBtn(); return;
+  }
+
+  ws.onopen = () => { /* wait for AUTH_REQUIRED */ };
+
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'system' && msg.text === 'AUTH_REQUIRED') {
+      ws.send(`LOGIN ${user} ${pass}`);
+      return;
+    }
+    if (msg.type === 'system' && msg.text.startsWith('AUTH_OK:')) {
+      myName = msg.text.split(':')[1];
+      histDone = false;     // next messages are history
+      loginSuccess();
+      return;
+    }
+    if (msg.type === 'system' && msg.text.startsWith('AUTH_FAIL:')) {
+      const reason = msg.text.split(':').slice(1).join(':');
+      showError('Login failed: ' + reason);
+      ws.close(); resetBtn(); return;
+    }
+    handleMessage(msg);
+  };
+
+  ws.onerror = () => { showError('Could not reach ' + url); resetBtn(); };
+  ws.onclose = () => {
+    if (myName) { setConn('error', 'disconnected'); }
+    resetBtn();
+  };
+}
+
+function loginSuccess() {
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app').classList.add('visible');
+
+  // Wire up ongoing messages
+  ws.onmessage = (ev) => handleMessage(JSON.parse(ev.data));
+  ws.onclose   = ()  => setConn('error', 'disconnected');
+
+  // Set my badge
+  document.getElementById('me-name').textContent    = myName;
+  document.getElementById('me-avatar').textContent  = myName[0].toUpperCase();
+  setConn('connected', myName);
+  document.getElementById('msg-input').focus();
+  document.getElementById('login-btn').disabled = false;
+  document.getElementById('login-btn').textContent = 'Connect';
+}
+
+function doLogout() {
+  if (ws) { try { ws.send('/quit'); } catch(e){} ws.close(); ws = null; }
+  myName = ''; lastAuthor = ''; histDone = false;
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('user-list').innerHTML = '';
+  document.getElementById('online-count').textContent = '0';
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('app').classList.remove('visible');
+  setConn('', 'connecting');
+}
+
+function showError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+function clearError() { document.getElementById('login-error').style.display = 'none'; }
+function resetBtn() {
+  const btn = document.getElementById('login-btn');
+  btn.disabled = false; btn.textContent = 'Connect';
+}
+
+// ── Connection pill ──────────────────────────────────────────────────────────
+function setConn(cls, label) {
+  const pill = document.getElementById('conn-pill');
+  pill.className = cls ? `connected ${cls}` : '';
+  if (cls === 'connected') pill.className = 'connected';
+  if (cls === 'error') pill.className = 'error';
+  document.getElementById('conn-label').textContent = label;
+}
+
+// ── Message handling ─────────────────────────────────────────────────────────
+function handleMessage(msg) {
+  const box = document.getElementById('messages');
+
+  if (msg.type === 'userlist') {
+    updateUserList(msg.text.split(',').filter(Boolean));
+    return;
+  }
+
+  if (msg.type === 'system' && msg.text === 'BYE') { doLogout(); return; }
+
+  if (!histDone && msg.type === 'join' && msg.from === myName) {
+    // The join broadcast for *me* marks end of history
+    addHistorySep();
+    histDone = true;
+  }
+
+  if (msg.type === 'join') {
+    appendSystem('join', `⬤ ${msg.from} joined`, msg.time); return;
+  }
+  if (msg.type === 'leave') {
+    appendSystem('leave', `◯ ${msg.from} left`, msg.time); return;
+  }
+  if (msg.type === 'system') {
+    appendSystem('', msg.text, msg.time); return;
+  }
+  if (msg.type === 'pm') {
+    appendPM(msg.from, msg.text, msg.time); return;
+  }
+  if (msg.type === 'message') {
+    appendMessage(msg.from, msg.text, msg.time); return;
+  }
+}
+
+function appendMessage(author, text, time) {
+  const box  = document.getElementById('messages');
+  const isMe = (author === myName);
+
+  // Group consecutive messages from same author
+  if (author === lastAuthor) {
+    const groups = box.querySelectorAll('.msg-group');
+    const last   = groups[groups.length - 1];
+    if (last) {
+      const body = document.createElement('div');
+      body.className = 'msg-body';
+      body.textContent = text;
+      last.appendChild(body);
+      scrollToBottom();
+      return;
+    }
+  }
+
+  const g = document.createElement('div');
+  g.className = `msg-group fade-in${isMe ? ' me' : ''}`;
+  g.innerHTML = `
+    <div class="msg-header">
+      <span class="msg-author">${esc(author)}</span>
+      <span class="msg-ts">${esc(time)}</span>
+    </div>
+    <div class="msg-body">${esc(text)}</div>`;
+  box.appendChild(g);
+  lastAuthor = author;
+  scrollToBottom();
+}
+
+function appendSystem(cls, text, time) {
+  const box = document.getElementById('messages');
+  const d   = document.createElement('div');
+  d.className = `msg-system ${cls} fade-in`;
+  d.textContent = `${text}  ${time || ''}`;
+  box.appendChild(d);
+  lastAuthor = '';
+  scrollToBottom();
+}
+
+function appendPM(from, text, time) {
+  const box = document.getElementById('messages');
+  const d   = document.createElement('div');
+  d.className = 'msg-pm fade-in';
+  const dir = (from === myName) ? 'to' : 'from';
+  d.textContent = `[PM ${dir} ${esc(from)}  ${time}]  ${esc(text)}`;
+  box.appendChild(d);
+  lastAuthor = '';
+  scrollToBottom();
+}
+
+function addHistorySep() {
+  const box = document.getElementById('messages');
+  if (box.children.length === 0) return; // no history
+  const d = document.createElement('div');
+  d.className = 'msg-history-sep';
+  d.textContent = 'above: chat history · you joined here';
+  box.appendChild(d);
+  lastAuthor = '';
+}
+
+// ── User list ────────────────────────────────────────────────────────────────
+function updateUserList(users) {
+  const ul = document.getElementById('user-list');
+  ul.innerHTML = '';
+  users.forEach(u => {
+    const d = document.createElement('div');
+    d.className = 'user-item';
+    d.innerHTML = `<div class="avatar" style="background:${strColor(u)}">${u[0].toUpperCase()}</div>
+                   <span>${esc(u)}</span><div class="dot"></div>`;
+    d.onclick = () => {
+      if (u !== myName) {
+        const inp = document.getElementById('msg-input');
+        inp.value = `/msg ${u} `;
+        inp.focus();
+      }
+    };
+    ul.appendChild(d);
+  });
+  document.getElementById('online-count').textContent = users.length;
+}
+
+function strColor(s) {
+  const palette = ['#5a67d8','#6b46c1','#2b6cb0','#276749','#744210',
+                   '#9b2c2c','#2c7a7b','#4a5568','#7b341e','#553c9a'];
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % palette.length;
+  return palette[h];
+}
+
+// ── Sending ──────────────────────────────────────────────────────────────────
+function sendMsg() {
+  const inp  = document.getElementById('msg-input');
+  const text = inp.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(text);
+  inp.value = '';
+  inp.style.height = 'auto';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const inp = document.getElementById('msg-input');
+
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  });
+
+  // Auto-grow textarea
+  inp.addEventListener('input', () => {
+    inp.style.height = 'auto';
+    inp.style.height = inp.scrollHeight + 'px';
+  });
+
+  // Enter key on login fields
+  ['inp-host','inp-port','inp-user','inp-pass'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') doLogin();
+    });
+  });
+
+  // Scroll-to-bottom fab
+  const msgs = document.getElementById('messages');
+  const fab  = document.getElementById('scroll-fab');
+  msgs.addEventListener('scroll', () => {
+    const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
+    fab.style.display = atBottom ? 'none' : 'flex';
+  });
+});
+
+function scrollToBottom() {
+  const msgs = document.getElementById('messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+// ── Utility ──────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
